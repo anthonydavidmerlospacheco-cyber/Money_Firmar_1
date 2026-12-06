@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Menú Multijugador - Crear Mundo y Servidores</title>
+<style>
+:root{--bg-base:#070b14;--surface:rgba(15,22,36,.88);--surface-elevated:rgba(23,33,54,.95);--border:rgba(255,255,255,.14);--text-main:#f8fafc;--text-muted:#94a3b8;--gold:#f59e0b;--success:#10b981;--danger:#ef4444}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;min-height:100%;background:var(--bg-base);color:var(--text-main);overflow-x:hidden;overflow-y:auto;scroll-behavior:smooth}
+#live-bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+.vignette-layer{position:fixed;inset:0;background:radial-gradient(circle at 50% 35%,rgba(7,11,20,.25) 0%,rgba(7,11,20,.84) 100%);z-index:0;pointer-events:none}
+.fullscreen-btn{position:fixed;top:16px;right:16px;z-index:120;width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(12px);transition:transform .2s,border-color .2s}
+.fullscreen-btn:hover{transform:scale(1.06);border-color:var(--gold)}
+.fullscreen-btn svg{width:20px;height:20px;fill:currentColor}
+.app-shell{position:relative;z-index:1;max-width:1160px;margin:0 auto;min-height:100vh;padding:28px 18px 72px;display:flex;flex-direction:column;justify-content:center}
+.screen{display:none;opacity:0;transform:translateY(14px);transition:opacity .28s ease,transform .28s ease}
+.screen.active{display:block;opacity:1;transform:translateY(0)}
+.menu-panel{max-width:450px;width:100%;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:36px 28px;backdrop-filter:blur(16px);box-shadow:0 24px 60px rgba(0,0,0,.65);text-align:center}
+.brand-badge{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:5px 12px;border-radius:999px;background:rgba(245,158,11,.16);color:var(--gold);border:1px solid rgba(245,158,11,.35);margin-bottom:12px}
+.game-heading{font-size:clamp(2rem,5vw,2.75rem);font-weight:900;margin-bottom:8px}
+.game-tagline{color:var(--text-muted);font-size:.92rem;margin-bottom:26px}
+.btn-list{display:flex;flex-direction:column;gap:14px}
+.nav-btn{width:100%;padding:15px 20px;border-radius:14px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.nav-btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.12)}
+.nav-btn.primary{background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:none;color:#090d16;font-weight:800}
+.nav-btn.exit:hover{background:rgba(239,68,68,.18);border-color:var(--danger);color:#fca5a5}
+.restore-menu-btn{display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:150;padding:12px 24px;border-radius:999px;background:var(--surface-elevated);border:1px solid var(--gold);color:#fff;font-weight:700;cursor:pointer}
+.restore-menu-btn.show{display:inline-flex;align-items:center;gap:8px}
+.section-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;padding-right:54px;gap:12px}
+.section-topbar h2{font-size:clamp(1.35rem,3.5vw,1.85rem);font-weight:800}
+.btn-small{padding:9px 15px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:#fff;font-weight:700;font-size:.85rem;cursor:pointer;backdrop-filter:blur(10px);transition:background .2s,border-color .2s}
+.btn-small:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35)}
+.worlds-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media(max-width:840px){.worlds-grid{grid-template-columns:1fr}}
+.world-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;overflow:hidden;cursor:pointer;backdrop-filter:blur(14px);transition:transform .22s ease,border-color .22s ease}
+.world-card:hover{transform:translateY(-5px);border-color:var(--gold)}
+.card-scene{width:100%;height:160px;position:relative;background:#090d16}
+.card-scene canvas{width:100%;height:100%;display:block}
+.scene-badge{position:absolute;bottom:-18px;right:16px;width:42px;height:42px;border-radius:12px;background:#141e33;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+.card-info{padding:22px 18px 18px}
+.card-info h3{font-size:1.2rem;font-weight:800;margin-bottom:6px}
+.card-info p{font-size:.88rem;color:var(--text-muted);line-height:1.45;margin-bottom:14px}
+.card-footer{font-size:.84rem;font-weight:800;text-transform:uppercase;color:var(--gold);display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.multi-layout{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;align-items:start}
+@media(max-width:900px){.multi-layout{grid-template-columns:1fr}}
+.glass-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:22px;backdrop-filter:blur(14px);box-shadow:0 14px 38px rgba(0,0,0,.45)}
+.box-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;flex-wrap:wrap}
+.box-header h3{font-size:1.15rem;font-weight:800}
+.header-actions{display:flex;gap:8px;align-items:center}
+.btn-create-world{padding:8px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#041b12;font-size:.84rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .16s,box-shadow .16s}
+.btn-create-world:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(16,185,129,.35)}
+.btn-refresh{padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.08);color:#fff;font-size:.82rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.spin-anim{animation:spin360 .55s ease}
+@keyframes spin360{to{transform:rotate(360deg)}}
+.search-box{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(8,12,22,.85);color:#fff;font-size:.9rem;margin-bottom:14px;outline:none}
+.search-box:focus{border-color:var(--gold)}
+.servers-list{min-height:190px;max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.empty-state{padding:32px 16px;text-align:center;border:1px dashed rgba(255,255,255,.16);border-radius:14px;color:var(--text-muted);font-size:.9rem;line-height:1.5}
+.server-card-item{background:rgba(10,15,26,.85);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:transform .16s,border-color .16s,background .16s}
+.server-card-item:hover{transform:translateY(-2px);border-color:var(--gold);background:rgba(20,29,48,.95)}
+.srv-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.srv-name{font-weight:800;font-size:1rem;color:#fff}
+.srv-tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tag-pill{font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+.tag-public{background:rgba(16,185,129,.18);color:#6ee7b7}
+.tag-private{background:rgba(245,158,11,.2);color:#fcd34d}
+.tag-world{background:rgba(168,85,247,.2);color:#d8b4fe}
+.srv-bottom{display:flex;align-items:center;justify-content:space-between;font-size:.82rem;color:var(--text-muted)}
+.quick-world-preview{border-radius:16px;overflow:hidden;border:1px solid var(--border);background:rgba(8,12,22,.75);margin-bottom:14px}
+.quick-world-preview canvas{width:100%;height:150px;display:block}
+.quick-world-body{padding:14px}
+.quick-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.quick-tab{flex:1;min-width:95px;padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:#fff;font-weight:700;font-size:.86rem;cursor:pointer}
+.quick-tab.active{border-color:var(--gold);background:rgba(245,158,11,.18);color:#fde047}
+.saves-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.saves-tab{flex:1;min-width:80px;padding:9px 6px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:#fff;font-weight:700;font-size:.82rem;cursor:pointer}
+.saves-tab.active{border-color:var(--gold);background:rgba(245,158,11,.18);color:#fde047}
+.anim-desc-box{min-height:68px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border-left:3px solid var(--gold);margin-bottom:14px}
+.anim-desc-text{font-size:.88rem;color:#e2e8f0;line-height:1.4;animation:fadeSlide .32s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.modal-overlay{position:fixed;inset:0;background:rgba(4,7,13,.85);backdrop-filter:blur(10px);z-index:220;display:none;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.modal-overlay.open{display:flex}
+.modal-panel{width:100%;max-width:560px;background:#111929;border:1px solid var(--border);border-radius:22px;padding:24px 22px;box-shadow:0 24px 65px rgba(0,0,0,.8);max-height:92vh;overflow-y:auto}
+.modal-panel h3{font-size:1.35rem;font-weight:800;margin-bottom:14px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.84rem;font-weight:700;color:var(--text-muted);margin-bottom:6px}
+.form-control{width:100%;padding:11px 13px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#070b14;color:#fff;font-size:.95rem;outline:none}
+.form-control:focus{border-color:var(--gold)}
+.creator-worlds-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+@media(max-width:540px){.creator-worlds-grid{grid-template-columns:1fr}}
+.creator-world-opt{border:2px solid var(--border);border-radius:12px;overflow:hidden;background:#090e1a;cursor:pointer;transition:transform .16s,border-color .16s}
+.creator-world-opt.selected{border-color:var(--success);transform:translateY(-2px)}
+.creator-world-opt canvas{width:100%;height:76px;display:block}
+.creator-world-opt span{display:block;padding:7px 8px;font-size:.82rem;font-weight:800;text-align:center}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:500px){.row-2{grid-template-columns:1fr}}
+.privacy-group{display:flex;gap:8px}
+.privacy-btn{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:#070b14;color:var(--text-muted);font-weight:700;font-size:.86rem;cursor:pointer}
+.privacy-btn.active{border-color:var(--gold);background:rgba(245,158,11,.16);color:#fde047}
+.modal-actions{display:flex;gap:10px;margin-top:18px}
+.btn-cancel-srv{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.14);color:#fca5a5;font-weight:800;cursor:pointer}
+.btn-submit-srv{flex:1.3;padding:12px;border-radius:12px;border:none;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#041b12;font-weight:800;cursor:pointer}
+.private-access-box{padding:14px;border:1px dashed rgba(245,158,11,.4);border-radius:14px;background:rgba(245,158,11,.06)}
+.private-access-box label{color:#fcd34d!important}
+.private-access-box.show-anim{animation:privIn .45s cubic-bezier(.2,.9,.3,1.2) both,privGlow 1.2s ease .45s 1}
+@keyframes privIn{0%{opacity:0;transform:translateY(-14px) scale(.94)}60%{opacity:1;transform:translateY(3px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes privGlow{0%,100%{box-shadow:0 0 0 rgba(245,158,11,0)}50%{box-shadow:0 0 22px rgba(245,158,11,.45)}}
+.config-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+.config-row:last-child{border-bottom:none}
+.config-row strong{display:block;font-size:.95rem}
+.config-row span{font-size:.82rem;color:var(--text-muted)}
+.toast-bar{position:fixed;bottom:20px;right:20px;z-index:350;background:#0f172a;border:1px solid var(--gold);color:#fff;padding:12px 18px;border-radius:12px;font-size:.9rem;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.65);opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .25s,transform .25s}
+.toast-bar.show{opacity:1;transform:translateY(0)}
+
+/* ---- MINIJUEGOS ---- */
+.mini-intro{color:var(--text-muted);font-size:.9rem;line-height:1.45;margin-bottom:16px}
+.mini-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+@media(max-width:840px){.mini-grid{grid-template-columns:1fr}}
+.mini-card{border-radius:16px;overflow:hidden;border:1px solid var(--border);background:rgba(10,15,26,.85);cursor:pointer;transition:transform .2s,border-color .2s}
+.mini-card:hover{transform:translateY(-4px);border-color:var(--gold)}
+.mini-art{height:92px;display:flex;align-items:center;justify-content:center;font-size:2.6rem;position:relative}
+.mini-art.torre{background:linear-gradient(160deg,#1b1038,#6d28d9 70%,#ff3d81)}
+.mini-art.nubes{background:linear-gradient(180deg,#38bdf8,#bae6fd)}
+.mini-art.zombies{background:linear-gradient(160deg,#0b1030,#3b1d6e 55%,#b91c1c)}
+.mini-art.neon{background:linear-gradient(160deg,#05030f,#0e7490 65%,#e879f9)}
+.mini-body{padding:12px 14px 14px}
+.mini-body h4{font-size:1.02rem;font-weight:800;margin-bottom:4px}
+.mini-body p{font-size:.82rem;color:var(--text-muted);line-height:1.4;margin-bottom:10px;min-height:46px}
+.mini-foot{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:800;color:var(--gold);text-transform:uppercase}
+.mini-foot .mini-count{color:#6ee7b7;text-transform:none;font-weight:700}
+</style>
+</head>
+<body>
+
+<canvas id="live-bg"></canvas>
+<div class="vignette-layer"></div>
+
+<button class="fullscreen-btn" id="btn-fs" title="Pantalla Completa" aria-label="Pantalla Completa">
+  <svg id="fs-open" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+  <svg id="fs-close" viewBox="0 0 24 24" style="display:none;"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
+</button>
+
+<button class="restore-menu-btn" id="btn-restore">☰ Volver al Menú</button>
+
+<main class="app-shell" id="app-shell">
+
+  <!-- 1. MENÚ PRINCIPAL -->
+  <section class="screen active" id="screen-main">
+    <div class="menu-panel">
+      <span class="brand-badge">Edición Oficial</span>
+      <h1 class="game-heading">WORLDS ARENA</h1>
+      <p class="game-tagline">Mundo Normal soleado, arena Navideña y circuito Phonk.</p>
+      <div class="btn-list">
+        <button class="nav-btn primary" id="go-sub">▶ Empezar</button>
+        <button class="nav-btn" id="go-config">⚙ Configuración</button>
+        <button class="nav-btn exit" id="go-exit">✕ Salir</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SUBMENÚ DE EMPEZAR -->
+  <section class="screen" id="screen-sub">
+    <div class="menu-panel">
+      <span class="brand-badge">Modalidad de Juego</span>
+      <h2 class="game-heading" style="font-size:2rem;">EMPEZAR</h2>
+      <p class="game-tagline">Elige jugar en solitario o entrar a multijugador.</p>
+      <div class="btn-list">
+        <button class="nav-btn primary" id="go-worlds">🎮 Empezar Juego</button>
+        <button class="nav-btn" id="go-multi">👥 Multijugador</button>
+        <button class="nav-btn" id="back-main-1">↩ Volver al menú de inicio</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SELECCIÓN DE MUNDOS (1 JUGADOR) -->
+  <section class="screen" id="screen-worlds">
+    <div class="section-topbar">
+      <h2>🌍 Selección de Mundos</h2>
+      <button class="btn-small" id="back-sub-1">← Volver</button>
+    </div>
+
+    <div class="worlds-grid">
+      <article class="world-card" data-world="Mundo Normal" data-file="Money_firmar.html">
+        <div class="card-scene">
+          <canvas class="realistic-art" data-scene="normal"></canvas>
+          <div class="scene-badge">☀️</div>
+        </div>
+        <div class="card-info">
+          <h3>Mundo Normal</h3>
+          <p>Cielo diurno con sol radiante, nubes suaves y pradera natural.</p>
+          <div class="card-footer"><span>Jugar Ahora</span><span>→</span></div>
+        </div>
+      </article>
+
+      <article class="world-card" data-world="Mundo Navideño" data-file="santa.html">
+        <div class="card-scene">
+          <canvas class="realistic-art" data-scene="navidad"></canvas>
+          <div class="scene-badge">🎄</div>
+        </div>
+        <div class="card-info">
+          <h3>Mundo Navideño</h3>
+          <p>Bosque nevado bajo estrellas, pinos iluminados y nieve en caída.</p>
+          <div class="card-footer"><span>Jugar Ahora</span><span>→</span></div>
+        </div>
+      </article>
+
+      <article class="world-card" data-world="Mundo Phonk" data-file="phonk.html">
+        <div class="card-scene">
+          <canvas class="realistic-art" data-scene="phonk"></canvas>
+          <div class="scene-badge">🎧</div>
+        </div>
+        <div class="card-info">
+          <h3>Mundo Phonk</h3>
+          <p>Autopista urbana nocturna con resplandor magenta y ritmo intenso.</p>
+          <div class="card-footer"><span>Jugar Ahora</span><span>→</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 4. MULTIJUGADOR -->
+  <section class="screen" id="screen-multi">
+    <div class="section-topbar">
+      <h2>👥 Multijugador</h2>
+      <button class="btn-small" id="back-sub-2">← Volver</button>
+    </div>
+
+    <div class="multi-layout">
+      <div class="glass-box">
+        <div class="box-header">
+          <h3>🗺️ Mundos Disponibles</h3>
+          <span class="tag-pill tag-world">Hasta 20 Jugadores</span>
+        </div>
+
+        <div class="quick-tabs" id="quick-world-tabs">
+          <button type="button" class="quick-tab active" data-scene="normal" data-world="Mundo Normal" data-desc="☀️ Mundo Normal: Escenario abierto a plena luz del sol con colinas y cielo despejado.">Mundo Normal</button>
+          <button type="button" class="quick-tab" data-scene="navidad" data-world="Mundo Navideño" data-desc="🎄 Mundo Navideño: Paisaje invernal con nieve, montañas y pino iluminado.">Mundo Navideño</button>
+          <button type="button" class="quick-tab" data-scene="phonk" data-world="Mundo Phonk" data-desc="🎧 Mundo Phonk: Circuito nocturno estilo Phonk con neón púrpura y carretera en perspectiva.">Mundo Phonk</button>
+        </div>
+
+        <div class="quick-world-preview">
+          <canvas class="realistic-art" id="preview-world-canvas" data-scene="normal"></canvas>
+          <div class="quick-world-body">
+            <div class="anim-desc-box">
+              <p class="anim-desc-text" id="preview-desc-text">☀️ Mundo Normal: Escenario abierto a plena luz del sol con colinas y cielo despejado.</p>
+            </div>
+            <button type="button" class="nav-btn primary" id="btn-join-quick-world">Unirme a este mundo con mi nombre →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-box">
+        <div class="box-header">
+          <h3>🔎 Buscar Servidores</h3>
+          <div class="header-actions">
+            <button type="button" class="btn-create-world" id="btn-open-creator">+ Crear Mundo</button>
+            <button type="button" class="btn-refresh" id="btn-open-saves">💾 Guardadas</button>
+            <button type="button" class="btn-refresh" id="btn-refresh"><span id="refresh-arrow">↻</span> Actualizar</button>
+          </div>
+        </div>
+
+        <input type="text" class="search-box" id="search-server-input" placeholder="Buscar por nombre del servidor o mundo...">
+
+        <div class="servers-list" id="servers-list">
+          <div class="empty-state" id="servers-empty">
+            Aún no hay servidores creados.<br>
+            Pulsa <strong>+ Crear Mundo</strong> para abrir tu servidor (Público o Privado, hasta 20 jugadores) y que otros puedan unirse.
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- MINIJUEGOS (aparte de los 3 mundos) -->
+    <div class="glass-box" id="minigames-box" style="margin-top:22px;">
+      <div class="box-header">
+        <h3>🏃 Minijuegos</h3>
+        <span class="tag-pill tag-world">Parkour y Zombies · Hasta 20 jugadores</span>
+      </div>
+      <p class="mini-intro">Parkour: corre, salta y llega a la meta antes que los demás. Zombies: sobrevive en equipo a las oleadas. Los minijuegos son independientes: no comparten dinero ni partidas con los mundos.</p>
+      <div class="mini-grid">
+        <article class="mini-card" data-course="torre" data-title="Torre Espiral">
+          <div class="mini-art torre">🌀</div>
+          <div class="mini-body">
+            <h4>🌀 Torre Espiral</h4>
+            <p>Sube por una torre en espiral de más de 70 plataformas, con algunas que se mueven.</p>
+            <div class="mini-foot"><span>Jugar Parkour →</span><span class="mini-count" data-count="torre"></span></div>
+          </div>
+        </article>
+        <article class="mini-card" data-course="nubes" data-title="Nubes Locas">
+          <div class="mini-art nubes">☁️</div>
+          <div class="mini-body">
+            <h4>☁️ Nubes Locas</h4>
+            <p>Salta de nube en nube: cada vez más pequeñas y con nubes que van de lado a lado.</p>
+            <div class="mini-foot"><span>Jugar Parkour →</span><span class="mini-count" data-count="nubes"></span></div>
+          </div>
+        </article>
+        <article class="mini-card" data-course="neon" data-title="Circuito Neón">
+          <div class="mini-art neon">⚡</div>
+          <div class="mini-body">
+            <h4>⚡ Circuito Neón</h4>
+            <p>Vigas estrechas, zigzag, plataformas que suben y bajan y saltos veloces.</p>
+            <div class="mini-foot"><span>Jugar Parkour →</span><span class="mini-count" data-count="neon"></span></div>
+          </div>
+        </article>
+        <article class="mini-card" data-course="zombies" data-title="Zombies · Oleadas">
+          <div class="mini-art zombies">🧟</div>
+          <div class="mini-body">
+            <h4>🧟 Zombies · Oleadas</h4>
+            <p>Sobrevive con otros jugadores a oleadas de zombies navideños, desbloquea armas con kills y vence al jefe de la oleada 5.</p>
+            <div class="mini-foot"><span>Jugar Zombies →</span><span class="mini-count" data-count="zombies"></span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. CONFIGURACIÓN -->
+  <section class="screen" id="screen-config">
+    <div class="menu-panel">
+      <span class="brand-badge">Ajustes</span>
+      <h2 class="game-heading" style="font-size:1.85rem;">CONFIGURACIÓN</h2>
+      <p class="game-tagline">Controla los efectos visuales y el tamaño de pantalla.</p>
+
+      <div class="config-row">
+        <div><strong>Fondo Animado</strong><span>Movimiento continuo en tiempo real</span></div>
+        <button type="button" class="btn-small" id="btn-toggle-anim">Activado</button>
+      </div>
+
+      <div class="config-row">
+        <div><strong>Pantalla Completa</strong><span>Alternar vista expandida</span></div>
+        <button type="button" class="btn-small" id="btn-toggle-fs-config">Alternar</button>
+      </div>
+
+      <div class="btn-list" style="margin-top:22px;">
+        <button class="nav-btn" id="back-main-2">↩ Volver al menú de inicio</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- MODAL CREAR MUNDO / SERVIDOR -->
+<div class="modal-overlay" id="creator-modal">
+  <div class="modal-panel">
+    <h3>🛠️ Crear Mundo y Servidor</h3>
+    <form id="create-server-form">
+      <div class="form-group">
+        <label for="srv-name-input">Nombre del Servidor</label>
+        <input type="text" class="form-control" id="srv-name-input" placeholder="Ej. Sala Phonk Nocturna" maxlength="26" required autocomplete="off">
+      </div>
+
+      <div class="form-group">
+        <label>Selecciona el Mundo</label>
+        <div class="creator-worlds-grid" id="creator-worlds-grid">
+          <div class="creator-world-opt selected" data-scene="normal" data-world="Mundo Normal" data-desc="☀️ Mundo Normal: Cielo soleado, pradera verde y partida equilibrada.">
+            <canvas class="realistic-art" data-scene="normal"></canvas><span>☀️ Mundo Normal</span>
+          </div>
+          <div class="creator-world-opt" data-scene="navidad" data-world="Mundo Navideño" data-desc="🎄 Mundo Navideño: Nieve, pinos iluminados y ambiente invernal.">
+            <canvas class="realistic-art" data-scene="navidad"></canvas><span>🎄 Mundo Navideño</span>
+          </div>
+          <div class="creator-world-opt" data-scene="phonk" data-world="Mundo Phonk" data-desc="🎧 Mundo Phonk: Autopista neón púrpura y velocidad intensa.">
+            <canvas class="realistic-art" data-scene="phonk"></canvas><span>🎧 Mundo Phonk</span>
+          </div>
+        </div>
+        <div class="anim-desc-box" style="margin-bottom:0;min-height:54px;">
+          <p class="anim-desc-text" id="creator-world-desc">☀️ Mundo Normal: Cielo soleado, pradera verde y partida equilibrada.</p>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label for="max-players-input">Máximo de Jugadores (1 - 20)</label>
+          <input type="number" class="form-control" id="max-players-input" min="1" max="20" value="10" required>
+        </div>
+        <div class="form-group">
+          <label>Acceso del Servidor</label>
+          <div class="privacy-group" id="privacy-group">
+            <button type="button" class="privacy-btn active" data-privacy="Público">🌐 Público</button>
+            <button type="button" class="privacy-btn" data-privacy="Privado">🔒 Privado</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group private-access-box" id="private-access-group" style="display:none;">
+        <label for="private-access-input">Nombre de Acceso Privado (para que otros puedan unirse)</label>
+        <input type="text" class="form-control" id="private-access-input" placeholder="Ej. ClanVIP2026" maxlength="20" autocomplete="off">
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel-srv" id="btn-cancel-server">Cancelar Servidor</button>
+        <button type="submit" class="btn-submit-srv">Crear Mundo</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL UNIRSE CON NOMBRE -->
+<div class="modal-overlay" id="join-name-modal">
+  <div class="modal-panel" style="max-width:410px;">
+    <h3 id="join-modal-title">Unirse al Mundo</h3>
+    <p style="color:var(--text-muted);font-size:.88rem;margin-bottom:14px;" id="join-modal-sub">Ingresa tu nombre para entrar a la partida.</p>
+    <form id="join-name-form">
+      <div class="form-group" id="private-code-group" style="display:none;">
+        <label for="private-code-input">Nombre de Acceso Privado (te lo da el creador)</label>
+        <input type="text" class="form-control" id="private-code-input" placeholder="Ej. ClanVIP2026" maxlength="20" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="join-username-input">Tu Nombre de Jugador</label>
+        <input type="text" class="form-control" id="join-username-input" placeholder="Escribe tu nombre..." maxlength="18" required autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-small" style="flex:1;" id="btn-close-join-modal">Cancelar</button>
+        <button type="submit" class="btn-submit-srv" style="flex:1.2;">Entrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="saves-modal">
+  <div class="modal-panel">
+    <h3>💾 Partidas guardadas multijugador</h3>
+    <div class="saves-tabs" id="saves-tabs">
+      <button type="button" class="saves-tab active" data-sw="">Todos</button>
+      <button type="button" class="saves-tab" data-sw="Mundo Normal">☀️ Normal</button>
+      <button type="button" class="saves-tab" data-sw="Mundo Navideño">🎄 Navideño</button>
+      <button type="button" class="saves-tab" data-sw="Mundo Phonk">🎧 Phonk</button>
+    </div>
+    <div class="servers-list" id="saves-list"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-small" style="flex:1;" id="btn-close-saves">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mini-modal">
+  <div class="modal-panel" style="max-width:410px;">
+    <h3 id="mini-modal-title">Minijuego</h3>
+    <p style="color:var(--text-muted);font-size:.88rem;margin-bottom:14px;">Ingresa tu nombre para entrar al minijuego.</p>
+    <form id="mini-form">
+      <div class="form-group">
+        <label for="mini-name-input">Tu Nombre de Jugador</label>
+        <input type="text" class="form-control" id="mini-name-input" placeholder="Escribe tu nombre..." maxlength="14" required autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-small" style="flex:1;" id="mini-cancel">Cancelar</button>
+        <button type="submit" class="btn-submit-srv" style="flex:1.2;">Entrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-bar" id="toast-bar"></div>
+
+<script>
+// 1. NAVEGACIÓN Y NOTIFICACIONES
+const screens = {
+  main: document.getElementById('screen-main'),
+  sub: document.getElementById('screen-sub'),
+  worlds: document.getElementById('screen-worlds'),
+  multi: document.getElementById('screen-multi'),
+  config: document.getElementById('screen-config')
+};
+
+function showScreen(key) {
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  screens[key].classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  requestAnimationFrame(drawAllRealisticScenes);
+}
+
+const toastEl = document.getElementById('toast-bar');
+let toastTimer;
+function notify(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+}
+
+document.getElementById('go-sub').addEventListener('click', () => showScreen('sub'));
+document.getElementById('go-config').addEventListener('click', () => showScreen('config'));
+
+const appShell = document.getElementById('app-shell');
+const restoreBtn = document.getElementById('btn-restore');
+document.getElementById('go-exit').addEventListener('click', () => {
+  appShell.style.display = 'none';
+  restoreBtn.classList.add('show');
+});
+restoreBtn.addEventListener('click', () => {
+  appShell.style.display = 'flex';
+  restoreBtn.classList.remove('show');
+  showScreen('main');
+});
+
+document.getElementById('go-worlds').addEventListener('click', () => showScreen('worlds'));
+document.getElementById('go-multi').addEventListener('click', () => showScreen('multi'));
+document.getElementById('back-main-1').addEventListener('click', () => showScreen('main'));
+document.getElementById('back-main-2').addEventListener('click', () => showScreen('main'));
+document.getElementById('back-sub-1').addEventListener('click', () => showScreen('sub'));
+document.getElementById('back-sub-2').addEventListener('click', () => showScreen('sub'));
+
+// >>> Cada mundo abre su archivo <<<
+document.querySelectorAll('.world-card').forEach(card => {
+  card.addEventListener('click', () => {
+    notify(`🎮 Iniciando ${card.dataset.world}...`);
+    setTimeout(() => {
+      window.location.href = card.dataset.file;
+    }, 400);
+  });
+});
+
+// 2. VISTA PREVIA MULTIJUGADOR Y CREACIÓN DE SERVIDORES
+let currentPreviewWorld = 'Mundo Normal';
+const previewCanvas = document.getElementById('preview-world-canvas');
+const previewDesc = document.getElementById('preview-desc-text');
+
+document.querySelectorAll('.quick-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.quick-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentPreviewWorld = tab.dataset.world;
+    previewCanvas.dataset.scene = tab.dataset.scene;
+    drawRealisticScene(previewCanvas, tab.dataset.scene);
+    previewDesc.classList.remove('anim-desc-text');
+    void previewDesc.offsetWidth;
+    previewDesc.textContent = tab.dataset.desc;
+    previewDesc.classList.add('anim-desc-text');
+  });
+});
+
+const creatorModal = document.getElementById('creator-modal');
+let creatorWorldName = 'Mundo Normal';
+let creatorPrivacy = 'Público';
+const creatorDescEl = document.getElementById('creator-world-desc');
+
+document.getElementById('btn-open-creator').addEventListener('click', () => {
+  creatorModal.classList.add('open');
+  requestAnimationFrame(drawAllRealisticScenes);
+  setTimeout(() => document.getElementById('srv-name-input').focus(), 80);
+});
+
+document.getElementById('btn-cancel-server').addEventListener('click', () => {
+  creatorModal.classList.remove('open');
+  notify('🛑 Creación de servidor cancelada');
+});
+
+creatorModal.addEventListener('click', (e) => {
+  if (e.target === creatorModal) creatorModal.classList.remove('open');
+});
+
+document.querySelectorAll('.creator-world-opt').forEach(opt => {
+  opt.addEventListener('click', () => {
+    document.querySelectorAll('.creator-world-opt').forEach(o => o.classList.remove('selected'));
+    opt.classList.add('selected');
+    creatorWorldName = opt.dataset.world;
+    creatorDescEl.classList.remove('anim-desc-text');
+    void creatorDescEl.offsetWidth;
+    creatorDescEl.textContent = opt.dataset.desc;
+    creatorDescEl.classList.add('anim-desc-text');
+  });
+});
+
+document.querySelectorAll('.privacy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.privacy-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    creatorPrivacy = btn.dataset.privacy;
+    const isPriv = creatorPrivacy === 'Privado';
+    const privBox = document.getElementById('private-access-group');
+    privBox.style.display = isPriv ? 'block' : 'none';
+    privBox.classList.remove('show-anim');
+    if (isPriv) {
+      void privBox.offsetWidth;
+      privBox.classList.add('show-anim');
+      setTimeout(() => document.getElementById('private-access-input').focus(), 300);
+    }
+    document.getElementById('private-access-input').required = isPriv;
+  });
+});
+
+const WORLD_FILES = {'Mundo Normal':'Money_firmar.html','Mundo Navideño':'santa.html','Mundo Phonk':'phonk.html'};
+const PUBLIC_ROOM = {'Mundo Normal':'publico-normal','Mundo Navideño':'publico-navidad','Mundo Phonk':'publico-phonk'};
+let serversData = [];
+async function api(url, opt) {
+  const r = await fetch(url, opt);
+  if (!r.ok) throw new Error('api ' + r.status);
+  return r.json();
+}
+async function fetchServers() {
+  try {
+    const d = await api('/api/rooms');
+    serversData = d.rooms.filter(r => r.id.indexOf('publico-') !== 0).map(r => ({
+      id: r.id, name: r.sn, world: r.w, maxPlayers: r.max, currentPlayers: r.count, privacy: r.pv, members: []
+    }));
+    renderServers();
+  } catch (err) { notify('⚠️ No hay conexión con el servidor'); }
+}
+setInterval(() => { if (document.getElementById('screen-multi').classList.contains('active') && !document.hidden) fetchServers(); }, 4000);
+document.getElementById('go-multi').addEventListener('click', fetchServers);
+
+document.getElementById('create-server-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const srvName = document.getElementById('srv-name-input').value.trim();
+  let maxCap = parseInt(document.getElementById('max-players-input').value, 10);
+  if (!srvName) return;
+  if (isNaN(maxCap) || maxCap < 1) maxCap = 1;
+  if (maxCap > 20) maxCap = 20;
+
+  const accessCode = document.getElementById('private-access-input').value.trim();
+  if (creatorPrivacy === 'Privado' && !accessCode) {
+    notify('🔒 Escribe el nombre de acceso privado');
+    return;
+  }
+  const body = { sn: srvName, w: creatorWorldName, max: maxCap, pv: creatorPrivacy, cc: accessCode };
+  let res;
+  try {
+    res = await api('/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch (err) { notify('⚠️ No se pudo crear el servidor'); return; }
+  try { localStorage.setItem('mp_owner_' + res.id, res.owner); } catch (err) {}
+
+  document.getElementById('create-server-form').reset();
+  document.getElementById('max-players-input').value = '10';
+  creatorModal.classList.remove('open');
+  notify(`🌐 Servidor "${srvName}" (${creatorPrivacy}, Máx. ${maxCap}) creado`);
+  await fetchServers();
+  const created = serversData.find(s => s.id === res.id);
+  if (created) {
+    openJoinModalForServer(created);
+    if (created.privacy === 'Privado') privateCodeInput.value = accessCode;
+  }
+});
+
+function renderServers() {
+  const listEl = document.getElementById('servers-list');
+  const query = document.getElementById('search-server-input').value.toLowerCase().trim();
+  const filtered = serversData.filter(s =>
+    s.name.toLowerCase().includes(query) ||
+    s.world.toLowerCase().includes(query) ||
+    s.privacy.toLowerCase().includes(query)
+  );
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${serversData.length === 0
+      ? 'Aún no hay servidores creados.<br>Pulsa <strong>+ Crear Mundo</strong> para crear uno (Público o Privado, hasta 20 jugadores).'
+      : 'No se encontraron servidores con ese nombre.'}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  filtered.forEach(srv => {
+    const card = document.createElement('div');
+    card.className = 'server-card-item';
+    const tagClass = srv.privacy === 'Público' ? 'tag-public' : 'tag-private';
+    const lockIcon = srv.privacy === 'Privado' ? '🔒 ' : '🌐 ';
+    card.innerHTML = `
+      <div class="srv-top">
+        <span class="srv-name">${escapeHtml(srv.name)}</span>
+        <div class="srv-tags">
+          <span class="tag-pill ${tagClass}">${lockIcon}${escapeHtml(srv.privacy)}</span>
+          <span class="tag-pill tag-world">${escapeHtml(srv.world)}</span>
+        </div>
+      </div>
+      <div class="srv-bottom">
+        <span>Jugadores: <strong>${srv.currentPlayers}/${srv.maxPlayers}</strong></span>
+        <span style="color:var(--gold);font-weight:700;">Toca para unirte →</span>
+      </div>`;
+    card.addEventListener('click', () => openJoinModalForServer(srv));
+    listEl.appendChild(card);
+  });
+}
+
+document.getElementById('search-server-input').addEventListener('input', renderServers);
+
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  const arrow = document.getElementById('refresh-arrow');
+  arrow.classList.remove('spin-anim');
+  void arrow.offsetWidth;
+  arrow.classList.add('spin-anim');
+  fetchServers();
+  notify('🔄 Servidores actualizados');
+});
+
+// 3. UNIRSE CON NOMBRE
+const joinModal = document.getElementById('join-name-modal');
+const joinUsernameInput = document.getElementById('join-username-input');
+const privateCodeGroup = document.getElementById('private-code-group');
+const privateCodeInput = document.getElementById('private-code-input');
+let targetServerObj = null;
+let targetQuickWorld = null;
+let targetFile = null; // archivo del mundo elegido (partidas guardadas)
+
+document.getElementById('btn-join-quick-world').addEventListener('click', () => {
+  targetServerObj = null;
+  targetFile = null;
+  targetQuickWorld = currentPreviewWorld;
+  privateCodeGroup.style.display = 'none';
+  privateCodeInput.required = false;
+  document.getElementById('join-modal-title').textContent = `Unirse a ${targetQuickWorld}`;
+  document.getElementById('join-modal-sub').textContent = 'Ingresa tu nombre para entrar a la partida.';
+  joinUsernameInput.value = localStorage.getItem('worlds_player_name') || '';
+  joinModal.classList.add('open');
+  setTimeout(() => joinUsernameInput.focus(), 80);
+});
+
+function openJoinModalForServer(srv) {
+  targetFile = null;
+  if (srv.currentPlayers >= srv.maxPlayers) {
+    notify(`⚠️ El servidor "${srv.name}" está lleno (${srv.maxPlayers}/${srv.maxPlayers}).`);
+    return;
+  }
+  targetServerObj = srv;
+  targetQuickWorld = null;
+  const isPriv = srv.privacy === 'Privado';
+  privateCodeGroup.style.display = isPriv ? 'block' : 'none';
+  privateCodeInput.required = isPriv;
+  privateCodeInput.value = '';
+  document.getElementById('join-modal-title').textContent = `Unirse a "${srv.name}"`;
+  document.getElementById('join-modal-sub').textContent = `${srv.world} • ${srv.privacy} (${srv.currentPlayers}/${srv.maxPlayers} jugadores)`;
+  joinUsernameInput.value = localStorage.getItem('worlds_player_name') || '';
+  joinModal.classList.add('open');
+  setTimeout(() => joinUsernameInput.focus(), 80);
+}
+
+document.getElementById('btn-close-join-modal').addEventListener('click', () => joinModal.classList.remove('open'));
+joinModal.addEventListener('click', (e) => { if (e.target === joinModal) joinModal.classList.remove('open'); });
+
+document.getElementById('join-name-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const playerName = joinUsernameInput.value.trim();
+  if (!playerName) return;
+
+  localStorage.setItem('worlds_player_name', playerName);
+  joinModal.classList.remove('open');
+
+  const wName = targetServerObj ? targetServerObj.world : targetQuickWorld;
+  const file = targetFile || WORLD_FILES[wName] || 'Money_firmar.html';
+  const room = targetServerObj ? targetServerObj.id : (PUBLIC_ROOM[wName] || 'publico-normal');
+  const maxP = targetServerObj ? targetServerObj.maxPlayers : 20;
+  const code = privateCodeGroup.style.display !== 'none' ? privateCodeInput.value.trim() : '';
+  notify(`✅ ${playerName} entrando a ${targetServerObj ? targetServerObj.name : wName}...`);
+  setTimeout(() => {
+    window.location.href = file + '?mp=' + encodeURIComponent(room) + '&name=' + encodeURIComponent(playerName) + '&max=' + maxP + '&cc=' + encodeURIComponent(code);
+  }, 350);
+});
+
+// 4. PANTALLA COMPLETA Y CONFIGURACIÓN
+function toggleFullscreen() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } else {
+    if (document.exitFullscreen) document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+}
+
+const fsOpenSvg = document.getElementById('fs-open');
+const fsCloseSvg = document.getElementById('fs-close');
+document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
+document.getElementById('btn-toggle-fs-config').addEventListener('click', toggleFullscreen);
+
+function syncFsIcons() {
+  const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  fsOpenSvg.style.display = active ? 'none' : 'block';
+  fsCloseSvg.style.display = active ? 'block' : 'none';
+}
+document.addEventListener('fullscreenchange', syncFsIcons);
+document.addEventListener('webkitfullscreenchange', syncFsIcons);
+
+let bgMotion = true;
+document.getElementById('btn-toggle-anim').addEventListener('click', function () {
+  bgMotion = !bgMotion;
+  this.textContent = bgMotion ? 'Activado' : 'Pausado';
+});
+
+function escapeHtml(s) {
+  return s.replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+}
+
+// 5. ESCENAS EN CANVAS
+function drawRealisticScene(canvas, type) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const w = rect.width, h = rect.height;
+
+  if (type === 'normal') {
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    sky.addColorStop(0, '#0369a1'); sky.addColorStop(0.55, '#38bdf8'); sky.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+    const sx = w * 0.75, sy = h * 0.28;
+    const sunGlow = ctx.createRadialGradient(sx, sy, 4, sx, sy, Math.min(w, h) * 0.45);
+    sunGlow.addColorStop(0, 'rgba(254,249,195,0.95)');
+    sunGlow.addColorStop(0.35, 'rgba(250,204,21,0.45)');
+    sunGlow.addColorStop(1, 'rgba(250,204,21,0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath(); ctx.arc(sx, sy, Math.min(w, h) * 0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.arc(sx, sy, 14, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.arc(w * 0.25, h * 0.26, 12, 0, Math.PI * 2); ctx.arc(w * 0.31, h * 0.26, 15, 0, Math.PI * 2); ctx.arc(w * 0.37, h * 0.27, 10, 0, Math.PI * 2); ctx.fill();
+
+    const hill1 = ctx.createLinearGradient(0, h * 0.62, 0, h);
+    hill1.addColorStop(0, '#22c55e'); hill1.addColorStop(1, '#14532d');
+    ctx.fillStyle = hill1;
+    ctx.beginPath(); ctx.ellipse(w * 0.32, h * 0.92, w * 0.62, h * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath(); ctx.ellipse(w * 0.78, h * 0.96, w * 0.55, h * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  else if (type === 'navidad') {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#090d16'); sky.addColorStop(0.6, '#1e3a8a'); sky.addColorStop(1, '#3b82f6');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#ffffff';
+    [[0.15, 0.18], [0.28, 0.12], [0.68, 0.16], [0.85, 0.24]].forEach(([rx, ry]) => {
+      ctx.beginPath(); ctx.arc(w * rx, h * ry, 1.4, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.moveTo(0, h * 0.75); ctx.lineTo(w * 0.25, h * 0.38); ctx.lineTo(w * 0.52, h * 0.75); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath(); ctx.ellipse(w * 0.5, h + 12, w * 0.75, h * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+
+    const cx = w * 0.68;
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#166534' : '#15803d';
+      ctx.beginPath();
+      ctx.moveTo(cx, h * 0.32 + i * (h * 0.14));
+      ctx.lineTo(cx - (16 + i * 6), h * 0.56 + i * (h * 0.14));
+      ctx.lineTo(cx + (16 + i * 6), h * 0.56 + i * (h * 0.14));
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.arc(cx, h * 0.3, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  else {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#0f031c'); sky.addColorStop(0.55, '#581c87'); sky.addColorStop(0.8, '#c026d3'); sky.addColorStop(1, '#180629');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+    const mx = w * 0.5, my = h * 0.46;
+    const glow = ctx.createRadialGradient(mx, my, 5, mx, my, Math.min(w, h) * 0.45);
+    glow.addColorStop(0, 'rgba(244,114,182,0.85)');
+    glow.addColorStop(0.5, 'rgba(168,85,247,0.3)');
+    glow.addColorStop(1, 'rgba(168,85,247,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(mx, my, Math.min(w, h) * 0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f5d0fe';
+    ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath(); ctx.moveTo(w * 0.42, h * 0.62); ctx.lineTo(w * 0.58, h * 0.62); ctx.lineTo(w * 0.94, h); ctx.lineTo(w * 0.06, h); ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(w * 0.5, h * 0.64); ctx.lineTo(w * 0.5, h); ctx.stroke();
+  }
+}
+
+function drawAllRealisticScenes() {
+  document.querySelectorAll('.realistic-art').forEach(c => drawRealisticScene(c, c.dataset.scene));
+}
+
+// 6. FONDO ANIMADO
+const bgCanvas = document.getElementById('live-bg');
+const bgCtx = bgCanvas.getContext('2d');
+let tick = 0;
+let bgMotes = [];
+
+function initBgCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  bgCanvas.width = window.innerWidth * dpr;
+  bgCanvas.height = window.innerHeight * dpr;
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const n = window.innerWidth < 700 ? 24 : 48;
+  bgMotes = Array.from({ length: n }, (_, i) => ({
+    zone: i % 3, rx: Math.random(), ry: Math.random(),
+    sp: 0.0009 + Math.random() * 0.0016, r: 1.4 + Math.random() * 2.2
+  }));
+}
+
+function animateBgCanvas() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const mobile = w < 768;
+  if (bgMotion) tick += 0.015;
+  bgCtx.clearRect(0, 0, w, h);
+
+  for (let i = 0; i < 3; i++) {
+    const x = mobile ? 0 : (w / 3) * i;
+    const y = mobile ? (h / 3) * i : 0;
+    const sw = mobile ? w : w / 3;
+    const sh = mobile ? h / 3 : h;
+
+    bgCtx.save();
+    bgCtx.beginPath(); bgCtx.rect(x, y, sw, sh); bgCtx.clip();
+
+    const g = bgCtx.createLinearGradient(x, y, x, y + sh);
+    if (i === 0) {
+      g.addColorStop(0, '#0284c7'); g.addColorStop(0.65, '#38bdf8'); g.addColorStop(1, '#15803d');
+      bgCtx.fillStyle = g; bgCtx.fillRect(x, y, sw, sh);
+      const sx = x + sw * 0.5 + Math.sin(tick * 0.5) * 16;
+      const sy = y + sh * 0.25 + Math.cos(tick * 0.4) * 8;
+      bgCtx.fillStyle = 'rgba(254,240,138,0.85)';
+      bgCtx.beginPath(); bgCtx.arc(sx, sy, 24, 0, Math.PI * 2); bgCtx.fill();
+    } else if (i === 1) {
+      g.addColorStop(0, '#090d16'); g.addColorStop(1, '#1e3a8a');
+      bgCtx.fillStyle = g; bgCtx.fillRect(x, y, sw, sh);
+    } else {
+      g.addColorStop(0, '#120321'); g.addColorStop(0.6, '#4c1d95'); g.addColorStop(1, '#090514');
+      bgCtx.fillStyle = g; bgCtx.fillRect(x, y, sw, sh);
+    }
+
+    for (const m of bgMotes) {
+      if (m.zone !== i) continue;
+      if (bgMotion) m.ry = (m.ry + (i === 2 ? -m.sp : m.sp) + 1) % 1;
+      const px = x + m.rx * sw + Math.sin(tick + m.ry * 5) * 5;
+      const py = y + m.ry * sh;
+      bgCtx.fillStyle = i === 0 ? 'rgba(254,249,195,0.45)' : i === 1 ? 'rgba(255,255,255,0.65)' : 'rgba(232,121,249,0.5)';
+      bgCtx.beginPath(); bgCtx.arc(px, py, m.r, 0, Math.PI * 2); bgCtx.fill();
+    }
+    bgCtx.restore();
+
+    if (i > 0) {
+      bgCtx.strokeStyle = 'rgba(255,255,255,0.14)';
+      bgCtx.beginPath();
+      if (mobile) { bgCtx.moveTo(0, y); bgCtx.lineTo(w, y); }
+      else { bgCtx.moveTo(x, 0); bgCtx.lineTo(x, h); }
+      bgCtx.stroke();
+    }
+  }
+  requestAnimationFrame(animateBgCanvas);
+}
+
+window.addEventListener('resize', () => { initBgCanvas(); drawAllRealisticScenes(); });
+
+initBgCanvas();
+animateBgCanvas();
+drawAllRealisticScenes();
+
+// 5. PARTIDAS GUARDADAS MULTIJUGADOR (en el servidor)
+const savesModal = document.getElementById('saves-modal');
+const WORLD_ICON = {'Mundo Normal':'☀️','Mundo Navideño':'🎄','Mundo Phonk':'🎧'};
+const ROOM_WORLD = {'publico-normal':'Mundo Normal','publico-navidad':'Mundo Navideño','publico-phonk':'Mundo Phonk'};
+let allSaves = [], savesWorld = '';
+// El mundo de una partida sale de la sala (las públicas tienen mundo fijo) y, si no, del dato del servidor
+function worldOfSave(sv) {
+  return ROOM_WORLD[sv.room] || (WORLD_FILES[sv.w] ? sv.w : 'Mundo Normal');
+}
+async function renderSaves() {
+  const list = document.getElementById('saves-list');
+  list.innerHTML = '<div class="empty-state">Cargando...</div>';
+  try { allSaves = (await api('/api/saves')).saves.sort((a, b) => b.t - a.t); }
+  catch (err) { list.innerHTML = '<div class="empty-state">⚠️ No hay conexión con el servidor.</div>'; return; }
+  drawSaves();
+}
+function drawSaves() {
+  const list = document.getElementById('saves-list');
+  document.querySelectorAll('#saves-tabs .saves-tab').forEach(t => t.classList.toggle('active', t.dataset.sw === savesWorld));
+  list.innerHTML = '';
+  const saves = allSaves.filter(sv => !savesWorld || worldOfSave(sv) === savesWorld);
+  if (!saves.length) {
+    list.innerHTML = savesWorld
+      ? '<div class="empty-state">No hay partidas guardadas en ' + escapeHtml(savesWorld) + '.</div>'
+      : '<div class="empty-state">Aún no hay partidas guardadas.<br>Se guardan solas cuando juegas en un servidor multijugador.</div>';
+    return;
+  }
+  saves.forEach(sv => {
+    const world = worldOfSave(sv), icon = WORLD_ICON[world] || '🌍';
+    const isPublic = sv.room.indexOf('publico-') === 0;
+    const title = isPublic ? icon + ' ' + world + ' · Sala pública' : (sv.sn || 'Sala');
+    const owner = localStorage.getItem('mp_owner_' + sv.room);
+    const card = document.createElement('div');
+    card.className = 'server-card-item';
+    card.style.cursor = 'default';
+    card.innerHTML = `
+      <div class="srv-top">
+        <span class="srv-name">${escapeHtml(title)}</span>
+        <span class="srv-tags"><span class="tag-pill tag-world">${escapeHtml(icon + ' ' + world)}</span></span>
+      </div>
+      <div class="srv-bottom"><span>Jugadores: <strong>${escapeHtml((sv.names || []).join(', '))}</strong></span></div>
+      <div class="srv-bottom"><span>Guardada: ${escapeHtml(new Date(sv.t).toLocaleString('es'))}</span></div>
+      <div class="modal-actions" style="margin-top:6px;">
+        ${owner ? '<button type="button" class="btn-cancel-srv" data-del>Borrar</button>' : ''}
+        <button type="button" class="btn-submit-srv" data-go>▶ Continuar en ${escapeHtml(world.replace('Mundo ', ''))}</button>
+      </div>`;
+    card.querySelector('[data-go]').addEventListener('click', () => continueSave(sv));
+    const del = card.querySelector('[data-del]');
+    if (del) del.addEventListener('click', async () => {
+      if (!confirm('¿Borrar esta partida guardada de todos los jugadores?')) return;
+      try { await api('/api/rooms/' + sv.room + '?key=' + encodeURIComponent(owner), { method: 'DELETE' }); localStorage.removeItem('mp_owner_' + sv.room); notify('🗑️ Partida borrada'); }
+      catch (err) { notify('⚠️ No se pudo borrar'); }
+      renderSaves(); fetchServers();
+    });
+    list.appendChild(card);
+  });
+}
+document.querySelectorAll('#saves-tabs .saves-tab').forEach(tab => {
+  tab.addEventListener('click', () => { savesWorld = tab.dataset.sw; drawSaves(); });
+});
+function continueSave(sv) {
+  savesModal.classList.remove('open');
+  const world = worldOfSave(sv);
+  const file = WORLD_FILES[world] || 'Money_firmar.html';
+  const hint = 'Usa el mismo nombre para cargar tu progreso: ' + (sv.names || []).join(', ');
+  const srv = { id: sv.room, name: sv.sn || 'Sala', world, maxPlayers: sv.max || 10, currentPlayers: 0, privacy: sv.pv || 'Público', members: [] };
+  if (sv.room.indexOf('publico-') === 0) {
+    targetServerObj = null;
+    targetQuickWorld = world;
+    privateCodeGroup.style.display = 'none';
+    privateCodeInput.required = false;
+    document.getElementById('join-modal-title').textContent = 'Continuar ' + world;
+    joinUsernameInput.value = (sv.names || [])[0] || localStorage.getItem('worlds_player_name') || '';
+    joinModal.classList.add('open');
+  } else {
+    openJoinModalForServer(srv);
+    joinUsernameInput.value = (sv.names || [])[0] || joinUsernameInput.value;
+  }
+  targetFile = file; // el mundo de la partida guardada manda siempre
+  document.getElementById('join-modal-sub').textContent = hint;
+}
+document.getElementById('btn-open-saves').addEventListener('click', () => { savesModal.classList.add('open'); renderSaves(); });
+document.getElementById('btn-close-saves').addEventListener('click', () => savesModal.classList.remove('open'));
+savesModal.addEventListener('click', (e) => { if (e.target === savesModal) savesModal.classList.remove('open'); });
+
+// 6. MINIJUEGOS (PARKOUR)
+const miniModal = document.getElementById('mini-modal');
+const miniNameInput = document.getElementById('mini-name-input');
+let miniCourse = null;
+document.querySelectorAll('.mini-card').forEach(card => {
+  card.addEventListener('click', () => {
+    miniCourse = card.dataset.course;
+    document.getElementById('mini-modal-title').textContent = (card.dataset.course === 'zombies' ? '🧟 ' : '🏃 ') + card.dataset.title;
+    miniNameInput.value = localStorage.getItem('worlds_player_name') || '';
+    miniModal.classList.add('open');
+    setTimeout(() => miniNameInput.focus(), 80);
+  });
+});
+document.getElementById('mini-cancel').addEventListener('click', () => miniModal.classList.remove('open'));
+miniModal.addEventListener('click', (e) => { if (e.target === miniModal) miniModal.classList.remove('open'); });
+document.getElementById('mini-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const playerName = miniNameInput.value.trim();
+  if (!playerName || !miniCourse) return;
+  localStorage.setItem('worlds_player_name', playerName);
+  miniModal.classList.remove('open');
+  const isZ = miniCourse === 'zombies';
+  notify((isZ ? '🧟 ' : '🏃 ') + playerName + (isZ ? ' entrando a la partida de zombies...' : ' entrando al parkour...'));
+  setTimeout(() => {
+    if (isZ) { window.location.href = 'zombies.html?mp=publico-zombies&name=' + encodeURIComponent(playerName) + '&max=20&cc='; return; }
+    window.location.href = 'parkour.html?course=' + miniCourse + '&mp=' + encodeURIComponent('publico-parkour-' + miniCourse) + '&name=' + encodeURIComponent(playerName) + '&max=20&cc=';
+  }, 350);
+});
+async function refreshMiniCounts() {
+  try {
+    const d = await api('/api/rooms');
+    ['torre', 'nubes', 'neon', 'zombies'].forEach(c => {
+      const r = d.rooms.find(x => x.id === (c === 'zombies' ? 'publico-zombies' : 'publico-parkour-' + c));
+      const el = document.querySelector('[data-count="' + c + '"]');
+      if (el) el.textContent = r ? '👥 ' + r.count + '/' + r.max : '';
+    });
+  } catch (err) {}
+}
+document.getElementById('go-multi').addEventListener('click', refreshMiniCounts);
+setInterval(() => { if (document.getElementById('screen-multi').classList.contains('active') && !document.hidden) refreshMiniCounts(); }, 4000);
+</script>
+</body>
+</html>
